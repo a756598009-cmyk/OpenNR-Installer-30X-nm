@@ -6,10 +6,6 @@
 🔗 教程入口
 视频教程：柠檬有多萌萌胧未可知 · 哔哩哔哩个人空间
 
-> **This project has ended.** The last version is 1.0.6, released in December 2026. It still works and can still be
-> downloaded, but nobody maintains it: there will be no fixes and no support for new drivers or games, and issues and
-> pull requests may get no answer.
->
 > The code is free software under the MIT license. Forks are welcome: keep the license and the credits, and use a name of your
 > own. Start with [BUILDING.md](BUILDING.md) and [RELEASING.md](RELEASING.md).
 >
