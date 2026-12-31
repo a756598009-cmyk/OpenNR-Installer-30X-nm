@@ -1,5 +1,11 @@
 # OpenNR Installer
 
+国内用户安装器下载地址：链接：https://pan.quark.cn/s/96256170ed6d?pwd=PTcf
+提取码：PTcf
+
+🔗 教程入口
+视频教程：柠檬有多萌萌胧未可知 · 哔哩哔哩个人空间
+
 > **This project has ended.** The last version is 1.0.6, released in December 2026. It still works and can still be
 > downloaded, but nobody maintains it: there will be no fixes and no support for new drivers or games, and issues and
 > pull requests may get no answer.
