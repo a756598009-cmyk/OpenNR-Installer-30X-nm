@@ -1,6 +1,6 @@
-// The client the downloads share, and the payload list itself: fetched when it can be, read from
-// the copy beside the executable when it cannot, and from the one built into it when there is no
-// copy beside it either.
+﻿// The client the downloads share, and the payload list itself: fetched when it can be, read from
+// a cached or explicitly supplied local copy when it cannot, and finally from the copy embedded
+// in the executable. The normal published installer needs no payload.json sidecar.
 
 using System.Net;
 using System.Net.Sockets;
@@ -60,6 +60,21 @@ public sealed partial class PayloadCache
     /// the files beside it are too, unless somebody put newer ones there -- and a lone executable
     /// copied to the desktop, which is how this app is most often run, has no files beside it.
     /// <paramref name="from"/> says which one it was, for the download log.</summary>
+    /// <summary>Loads only the payload manifest embedded in this assembly.</summary>
+    public static PayloadManifest LoadEmbeddedManifest(out string from)
+    {
+        const string resourceName = "payload.json";
+        from = "embedded resource: " + resourceName;
+
+        using var stream = Assembly.GetExecutingAssembly()
+            .GetManifestResourceStream(resourceName);
+
+        if (stream is null)
+            throw new InstallException(
+                "The embedded payload.json resource was not found in this executable.");
+
+        return PayloadManifest.Parse(stream);
+    }
     public static PayloadManifest? LoadLocalManifest(out string from, string fileName = "payload.json")
     {
         foreach (var path in new[]
@@ -245,3 +260,4 @@ public sealed partial class PayloadCache
         }
     }
 }
+

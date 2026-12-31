@@ -157,7 +157,7 @@ public class HexNeuralTests
             {
                 Assert.All(hex.Installed, f => Assert.NotNull(Work.HexNeuralDestination(f.RelativePath)));
                 Assert.All(hex.Installed, f => Assert.DoesNotContain("nvngx", f.Name, StringComparison.OrdinalIgnoreCase));
-                Assert.All(hex.Files, f => Assert.StartsWith("https://huggingface.co/datasets/zmodelerlover/amd-nr/resolve/main/hexneural/", f.Url));
+                Assert.All(hex.Files, f => Assert.Contains(f.Mirrors ?? [], m => m.StartsWith("https://huggingface.co/datasets/zmodelerlover/amd-nr/resolve/main/hexneural/", StringComparison.Ordinal)));
             }
     }
 }

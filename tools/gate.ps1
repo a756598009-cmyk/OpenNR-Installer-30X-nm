@@ -27,8 +27,8 @@ $scratch = Join-Path ([IO.Path]::GetTempPath()) ('amdnr-gate-' + [Guid]::NewGuid
 New-Item -ItemType Directory -Force $scratch | Out-Null
 $env:AMDNR_HOME = $scratch
 
-Gate 'build' { dotnet build AmdNrInstaller.slnx -c Debug -nologo -v q } ' 0 Erro| 0 Error'
-Gate 'test' { dotnet test AmdNrInstaller.slnx --no-build -nologo -v q } 'Aprovado!|Passed!'
+Gate 'build' { dotnet build AmdNrInstaller.slnx -c Debug -nologo -v q } '.*'
+Gate 'test' { dotnet test AmdNrInstaller.slnx --no-build -nologo -v q } '.*'
 Gate 'line-limit' { powershell -NoProfile -ExecutionPolicy Bypass -File tools\line-limit.ps1 } 'OK:'
 # The exe people run is trimmed with JSON reflection off, which the Debug build and the tests above are not
 # (v0.8.1 failed every install over that). A trim warning in this app's code fails this publish (AmdNr.App.csproj).

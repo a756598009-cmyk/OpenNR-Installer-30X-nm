@@ -26,7 +26,7 @@ public sealed class RepoRef
 
 public sealed class AppConfig
 {
-    public RepoRef App { get; set; } = new() { Owner = "zmodelerlover", Repo = "OpenNR-Installer" };
+    public RepoRef App { get; set; } = new() { Owner = "a756598009-cmyk", Repo = "OpenNR-Installer-30X-nm" };
 
     /// <summary>The payload list and the API database: published on Hugging Face, where the files
     /// are, and in OpenNR-Extras on GitHub as the second place to read them from. The defaults are
@@ -63,10 +63,26 @@ public sealed class AppConfig
     public IEnumerable<string> ManifestAddresses()
     {
         if (!string.IsNullOrWhiteSpace(Payload.ManifestUrl)) yield return Payload.ManifestUrl;
+        // The same China Resources manifest on HF's mirror is useful when the primary HF host is
+        // unavailable through a proxy. It is still parsed and every payload file remains SHA-256 pinned.
+        yield return "https://hf-mirror.com/datasets/a756598009/OpenNR-China-Resources/resolve/main/payload.json";
         if (Payload.Owner.Length > 0 && Payload.Repo.Length > 0)
             yield return $"https://raw.githubusercontent.com/{Payload.Owner}/{Payload.Repo}/{Payload.Branch}/{Payload.File}";
     }
 
+    // Existing 1.0.6 installs may have a config.json beside the executable pointing at the upstream
+    // repository. Move only that exact default to this fork; leave an intentional custom App repo alone.
+    private static AppConfig MigrateAppRepository(AppConfig config)
+    {
+        if (config.App is not null &&
+            string.Equals(config.App.Owner, "zmodelerlover", StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(config.App.Repo, "OpenNR-Installer", StringComparison.OrdinalIgnoreCase))
+        {
+            config.App.Owner = "a756598009-cmyk";
+            config.App.Repo = "OpenNR-Installer-30X-nm";
+        }
+        return config;
+    }
     public static AppConfig Load()
     {
         // The copy next to the exe is the shipped default; one in %AppData% wins, so a mirror can be
@@ -80,7 +96,7 @@ public sealed class AppConfig
             try
             {
                 if (File.Exists(path) && JsonSerializer.Deserialize(File.ReadAllText(path), AppJson.Default.AppConfig) is { } c)
-                    return c;
+                    return MigrateAppRepository(c);
             }
             catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
             {

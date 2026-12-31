@@ -3,8 +3,8 @@
 //
 // Keyed by Steam app id where there is one, because that is exact, and indexed by normalised title
 // as well, which is how a copy bought on Epic, GOG or Xbox -- or a folder added by hand -- finds the
-// same record. It is published beside payload.json and fetched the same way, so it inherits the
-// same property: no API calls, no rate limit, works on any machine the app runs on.
+// same record. It is fetched from the content repository when reachable, cached locally, and
+// embedded in the installer as the offline fallback: no API calls or rate limit at game-detection time.
 
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -156,8 +156,8 @@ public sealed partial class ApiDatabase
     public static string CachePath => Path.Combine(AppPaths.Root, "api-db.json");
 
     /// <summary>The newest copy it can find: fetched from the content repository when reachable,
-    /// otherwise the last one fetched, otherwise the one shipped beside the executable. An app that
-    /// cannot reach anything still detects every game from its own files.</summary>
+    /// otherwise the last one fetched, otherwise an optional local sidecar, then the copy embedded
+    /// in the installer. An app that cannot reach anything still detects games from its built-in database.</summary>
     public static async Task<ApiDatabase?> LoadAsync(HttpClient http, string owner, string repo, string branch = "main",
         string? url = null, CancellationToken cancel = default)
     {

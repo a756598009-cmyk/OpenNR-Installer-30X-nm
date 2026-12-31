@@ -112,7 +112,7 @@ public sealed class DiscordPresence : IDisposable
                 json.WriteString("large_image", "opennr");
                 json.WriteEndObject();
                 json.WriteStartArray("buttons");
-                Button(json, "Download OpenNR", "https://github.com/zmodelerlover/OpenNR-Installer/releases");
+                Button(json, "Download OpenNR", AppUpdate.DownloadUrl);
                 Button(json, "Discord server", "https://discord.gg/2Tvt9KNWTt");
                 json.WriteEndArray();
                 json.WriteEndObject();

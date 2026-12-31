@@ -20,12 +20,13 @@ Ko-fi: <https://ko-fi.com/T6T213OVFE>
 
 ## Download
 
-Get `OpenNR-Installer.exe` from [Releases](https://github.com/zmodelerlover/OpenNR-Installer/releases). It's one file
-and needs nothing else installed. Releases also carry the same exe as `AMD-NR-ReShade-Installer.exe`, the old name,
-so older copies can still update themselves, and a `.zip` with the exe and its lists.
+Get the Windows installer from the [Quark download page](https://pan.quark.cn/s/96256170ed6d?pwd=PTcf). It is a single
+self-contained EXE and needs nothing else installed. The [GitHub Releases page](https://github.com/a756598009-cmyk/OpenNR-Installer-30X-nm/releases)
+contains version tags and release notes. On each launch the app checks that page's latest published release. When a newer
+version is found, **Download** opens the Quark page; **Not now** simply closes the notice. Settings -> Update performs
+the same check and opens the same Quark page. The app does not download or replace its own EXE.
 
-On Linux get `OpenNR-Installer-linux.tar.gz`: unpack it and run `./OpenNR-Installer`. The bare
-`OpenNR-Installer-linux-x64` on the same page is what the app updates itself from.
+On Linux get `OpenNR-Installer-linux.tar.gz` if a compatible build is published; unpack it and run `./OpenNR-Installer`.
 
 ## Linux (experimental)
 

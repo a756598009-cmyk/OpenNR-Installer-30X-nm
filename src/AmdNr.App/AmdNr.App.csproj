@@ -9,7 +9,7 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>OpenNR-Installer</AssemblyName>
     <RootNamespace>AmdNr.App</RootNamespace>
-    <Version>1.0.6</Version>
+    <Version>1.0.7</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
 
@@ -29,8 +29,8 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- What the file says about itself. An executable with no publisher, no description and no
          version reads to an antivirus the way a dropped payload does. -->
-    <Company>OpenNR community</Company>
-    <Product>OpenNR Installer</Product>
+    <Company>OpenNR Installer China</Company>
+    <Product>OpenNR Installer China</Product>
     <Description>Installs OpenNR neural rendering into PC games</Description>
     <Copyright>MIT License</Copyright>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
@@ -58,11 +58,9 @@
     <None Update="config.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
-    <!-- The same manifest the content repository publishes, shipped so the app works offline and
-         before that repository exists. The remote copy wins when it can be reached. -->
-    <None Include="..\..\payload\payload.json" Link="payload.json" CopyToOutputDirectory="PreserveNewest" />
-    <!-- Which API each game supports, so detection is right offline and on a first run. -->
-    <None Include="..\..\payload\api-db.json" Link="api-db.json" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\payload\api-db.json')" />
+    <!-- payload.json and api-db.json are embedded by AmdNr.Core. Do not publish loose JSON
+         sidecars: the single-file EXE can read both resources offline, while the app still accepts
+         an explicitly supplied newer copy beside it and caches downloaded updates in AppData. -->
   </ItemGroup>
 
   <ItemGroup>

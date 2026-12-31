@@ -264,6 +264,40 @@ public sealed partial class PayloadManifest
         return offered;
     }
 
+    /// <summary>Union the OptiScaler release history from another manifest. A release carries its
+    /// complete component map (OptiScaler, Mochizuki, OpenSR, OpenFG, OpenRR and optional assets),
+    /// so adding the release also makes those exact files and SHA-256 pins available. Existing
+    /// records in this manifest win when the version is already present.</summary>
+    public PayloadManifest WithOptiScalerReleasesFrom(PayloadManifest other)
+    {
+        var current = Releases is null
+            ? new Dictionary<string, List<ComponentRelease>>(StringComparer.Ordinal)
+            : new Dictionary<string, List<ComponentRelease>>(Releases, StringComparer.Ordinal);
+        var known = Offered(OptiScalerComponent).Select(r => r.Version)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var additions = other.Offered(OptiScalerComponent)
+            .Where(r => known.Add(r.Version))
+            .ToList();
+        if (additions.Count == 0) return this;
+
+        var combined = current.TryGetValue(OptiScalerComponent, out var releases)
+            ? new List<ComponentRelease>(releases)
+            : [];
+        combined.AddRange(additions.Where(r => !Components.TryGetValue(OptiScalerComponent, out var own)
+            || !string.Equals(own.Version, r.Version, StringComparison.OrdinalIgnoreCase)));
+        current[OptiScalerComponent] = combined;
+        return new PayloadManifest
+        {
+            Schema = Schema,
+            Owner = Owner,
+            Repo = Repo,
+            Tag = Tag,
+            Components = Components,
+            Releases = current,
+            UserRuntimes = UserRuntimes,
+            RuntimeChoice = RuntimeChoice,
+        };
+    }
     /// <summary>This manifest with one release's components in place of its own. A runtime picked with
     /// <see cref="WithRuntime"/> stays picked.</summary>
     public PayloadManifest With(ComponentRelease release)

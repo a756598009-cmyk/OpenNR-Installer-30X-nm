@@ -87,6 +87,7 @@ public partial class MainWindow : Window
     /// can use it: the list first, then what the tiles say about themselves, then the rest.</summary>
     private async Task StartAsync()
     {
+        _ = Session.CheckForUpdateAsync();
         var gone = await Library.LoadAsync();
         if (gone.Count > 0) Toast(GoneMessage(gone), Level.Info);
         if (GameStore.SetAside is { } aside) Toast(Ui.Format("Str.GamesUnreadable", Path.GetFileName(aside)), Level.Warn);
@@ -106,7 +107,6 @@ public partial class MainWindow : Window
         await Task.WhenAll(Session.LoadReleasesAsync(), Session.LoadApiDbAsync());
         await Library.DetectAsync();
         _ = Library.LoadCoversAsync();
-        _ = Session.CheckForUpdateAsync();
         await AutoUpdateAsync();
 
         // A first run has nothing in the list, and a scan is what it wants. Reading the launchers is
@@ -134,13 +134,14 @@ public partial class MainWindow : Window
 
     public void ShowTour() => Tour.Show();
 
-    private void OnSupport(object? sender, RoutedEventArgs e) => Support.Show();
-
-    // https only, as the credits' links: the address comes from config.json, which can be edited.
-    private void OnDiscord(object? sender, RoutedEventArgs e)
+    // Open the official QQ group directly; do not depend on the legacy Discord config.
+    private void OnCloudDrive(object? sender, RoutedEventArgs e)
     {
-        if (Session.Config.DiscordUrl is { } url && url.StartsWith("https://", StringComparison.Ordinal))
-            AppUpdate.OpenInBrowser(url);
+        AppUpdate.OpenInBrowser("https://pan.quark.cn/s/96256170ed6d?pwd=PTcf");
+    }
+    private void OnQQGroup(object? sender, RoutedEventArgs e)
+    {
+        AppUpdate.OpenInBrowser("https://qm.qq.com/q/6SGCQgAIwg");
     }
 
     /// <summary>This app's release notes for one version: the ones the update check already read, or
@@ -239,7 +240,6 @@ public partial class MainWindow : Window
         if (sender != TabGames && Sheet.IsOpen && !Sheet.Docked) Sheet.Close();
         // The notes belong to the moment they were opened in, not to a page: any switch closes them.
         if (Notes.IsOpen) Notes.Close();
-        if (Support.IsOpen) Support.Close();
         if (Tour.IsOpen) Tour.Close();
         if (sender == TabSystem) Run("files", SystemPage.RefreshAsync);
     }
@@ -297,12 +297,6 @@ public partial class MainWindow : Window
         if (e.Key == Key.Escape && Notes.IsOpen)
         {
             Notes.Close();
-            e.Handled = true;
-            return;
-        }
-        if (e.Key == Key.Escape && Support.IsOpen)
-        {
-            Support.Close();
             e.Handled = true;
             return;
         }
@@ -382,6 +376,8 @@ public partial class MainWindow : Window
         else if (!_dismissed)
         {
             UpdateText.Text = App.UpdateOut(release.Version);
+            UpdateNotesText.Text = release.Notes;
+            UpdateNotesScroll.IsVisible = !string.IsNullOrWhiteSpace(release.Notes);
             UpdateButton.Content = Ui.Text(release.ActionKey);
             UpdateBanner.IsVisible = true;
         }
@@ -395,32 +391,12 @@ public partial class MainWindow : Window
         UpdateBanner.IsVisible = false;
     }
 
-    private void OnUpdate(object? sender, RoutedEventArgs e) => Run("update", async () =>
+    // A newer release is only a notification. Download opens the user's Quark page; dismiss never navigates.
+    private void OnUpdate(object? sender, RoutedEventArgs e)
     {
-        UpdateButton.IsEnabled = false;
-        try { await ApplyUpdateAsync(p => UpdateText.Text = $"{Ui.Text("Str.UpdateWorking")} {p * 100:0}%"); }
-        finally { UpdateButton.IsEnabled = true; }
-    });
-
-    /// <summary>Installs the newer release in place, or opens its page when it does not publish what
-    /// that needs. Nothing is replaced unless it hashes to what the release publishes; a failure
-    /// leaves this executable exactly where it was, and says why.</summary>
-    public async Task ApplyUpdateAsync(Action<double> report)
-    {
-        if (Session.Busy)
-        {
-            Toast(Ui.Text("Str.Working"), Level.Info);
-            return;
-        }
-        try
-        {
-            if (await Session.ApplyUpdateAsync(new Progress<double>(report))) Close();
-        }
-        catch (Exception e) when (e is HttpRequestException or InstallException or IOException
-                                      or TaskCanceledException or UnauthorizedAccessException)
-        {
-            Toast(e.Message, Level.Warn);
-            ShowUpdate();
-        }
+        if (Session.Update.State == UpdateState.Available)
+            AppUpdate.OpenDownload();
     }
+
+
 }

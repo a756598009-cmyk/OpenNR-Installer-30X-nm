@@ -107,6 +107,25 @@
       </Grid>
     </Button>
 
+    <!-- Original OpenNR-Installer project and its author. -->
+    <Button x:Name="OpenNrInstallerLink" Classes="pick" Padding="14,13" Click="OnOpen"
+            HorizontalAlignment="Stretch">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <Border Classes="iconTile neutral" Margin="0,0,13,0">
+          <PathIcon Data="{StaticResource IconGitHub}" Foreground="{DynamicResource Text}" />
+        </Border>
+        <StackPanel Grid.Column="1" Spacing="4">
+          <TextBlock Text="OpenNR-Installer，作者 Matheus Ferreira de Souza"
+                     FontWeight="SemiBold" TextWrapping="Wrap" />
+          <TextBlock Text="OpenNR-Installer 作者已停止维护"
+                     Classes="muted" TextWrapping="Wrap" LineHeight="18" />
+          <TextBlock Text="Finds your games, fetches and verifies the payloads, installs ReShade and the DLSS-NR add-on"
+                     Classes="muted" TextWrapping="Wrap" LineHeight="18" />
+        </StackPanel>
+        <PathIcon Grid.Column="2" Data="{StaticResource IconExternal}" Width="13" Height="13"
+                  Foreground="{DynamicResource Faint}" VerticalAlignment="Center" Margin="12,0,0,0" />
+      </Grid>
+    </Button>
     <StackPanel Orientation="Horizontal" Spacing="9" Margin="2,4,0,0">
       <TextBlock Text="{DynamicResource Str.SupportSection}" Classes="section" VerticalAlignment="Center" />
       <TextBlock Text="{DynamicResource Str.SupportNote}" Classes="muted" VerticalAlignment="Center"
@@ -118,13 +137,12 @@
       <Button x:Name="KofiLink" Grid.Column="0" Classes="pick" Padding="12,11" Click="OnOpen"
               Margin="0,0,6,0" HorizontalAlignment="Stretch">
         <Grid ColumnDefinitions="Auto,*">
-          <Border Width="32" Height="32" CornerRadius="9" Background="#00B9FE" Margin="0,0,11,0">
-            <PathIcon Data="{StaticResource IconCoffee}" Width="17" Height="17" Foreground="White" />
+          <Border Width="32" Height="32" CornerRadius="9" Background="#24292F" Margin="0,0,11,0">
+            <PathIcon Data="{StaticResource IconGitHub}" Width="17" Height="17" Foreground="White" />
           </Border>
           <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-            <TextBlock Text="{DynamicResource Str.SupportKofiTitle}" FontWeight="SemiBold" />
-            <TextBlock Text="{DynamicResource Str.SupportKofiBody}" Classes="muted" TextWrapping="Wrap"
-                       LineHeight="17" />
+            <TextBlock Text="a756598009-cmyk" FontWeight="SemiBold" />
+
           </StackPanel>
         </Grid>
       </Button>
@@ -135,9 +153,8 @@
             <PathIcon Data="{StaticResource IconHeart}" Width="17" Height="17" Foreground="White" />
           </Border>
           <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-            <TextBlock Text="{DynamicResource Str.SupportVakinhaTitle}" FontWeight="SemiBold" />
-            <TextBlock Text="{DynamicResource Str.SupportVakinhaBody}" Classes="muted" TextWrapping="Wrap"
-                       LineHeight="17" />
+            <TextBlock Text="支持作者可在哔哩哔哩为作者充电" FontWeight="SemiBold" TextWrapping="Wrap" />
+
           </StackPanel>
         </Grid>
       </Button>

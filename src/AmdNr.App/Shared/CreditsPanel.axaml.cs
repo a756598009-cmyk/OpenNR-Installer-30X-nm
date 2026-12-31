@@ -18,10 +18,11 @@ public partial class CreditsPanel : UserControl
         RuntimeLink.Tag = config.RuntimeUrl;
         NrLiveLink.Tag = NrLivePage.SourceUrl;
         ReFrameworkLink.Tag = ReFrameworkCard.SourceUrl;
+        OpenNrInstallerLink.Tag = "https://github.com/zmodelerlover/OpenNR-Installer";
         AddonLink.Tag = $"https://github.com/{config.Addon.Owner}/{config.Addon.Repo}";
         DiscordLink.Tag = config.DiscordUrl;
-        KofiLink.Tag = config.KofiUrl;
-        VakinhaLink.Tag = config.VakinhaUrl;
+        KofiLink.Tag = "https://github.com/a756598009-cmyk/OpenNR-Installer-30X-nm";
+        VakinhaLink.Tag = "https://space.bilibili.com/173069391?spm_id_from=333.1007.0.0";
     }
 
     /// <summary>The whole row is the link, so the logo is what gets clicked.</summary>

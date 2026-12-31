@@ -19,13 +19,17 @@ public sealed record DownloadProgress(string File, long Received, long? Total)
 /// <param name="nearby">Folders to look in for a file before downloading it, and the same component
 /// cached under another version beside them: see <see cref="Adopt"/>. Null looks nowhere, which is
 /// what a test wants and what the app does not.</param>
-public sealed partial class PayloadCache(HttpClient http, IReadOnlyList<string>? nearby = null)
+public sealed partial class PayloadCache(HttpClient http, IReadOnlyList<string>? nearby = null, bool probeDownloadSources = false)
 {
     /// <summary>The client every download goes through. Kept here because a primary constructor's
     /// parameter is only in scope in the declaration that has it, and the downloads live in their own file.</summary>
     private HttpClient Http { get; } = http;
 
     private IReadOnlyList<string>? Nearby { get; } = nearby;
+
+    /// <summary>Probe candidate file URLs before downloading and prefer responsive sources.
+    /// Disabled by default so request-counting tests and callers retain the original behavior.</summary>
+    private bool ProbeDownloadSources { get; } = probeDownloadSources;
 
     /// <summary>Where a component's files sit once they are verified.</summary>
     public static string FolderFor(string component, string version) =>
@@ -212,7 +216,29 @@ public sealed partial class PayloadCache(HttpClient http, IReadOnlyList<string>?
     private static void ExtractOne(System.IO.Compression.ZipArchive zip, string archive, PayloadFile entry, string target)
     {
         static string Slashed(string s) => s.Replace('\\', '/');
-        var item = zip.Entries.FirstOrDefault(e => string.Equals(Slashed(e.FullName), entry.RelativePath, StringComparison.OrdinalIgnoreCase))
+
+        static string ArchiveLookupPath(string path)
+        {
+            path = Slashed(path);
+
+            // OpenRR encodes directory levels as dots in payload paths.
+            // Convert that prefix only for matching entries inside the ZIP.
+            var cut = path.IndexOf('/');
+            if (path.StartsWith("opennr-rr.", StringComparison.Ordinal)
+                && cut > 0
+                && cut < path.Length - 1
+                && path.IndexOf('/', cut + 1) < 0)
+            {
+                return path[..cut].Replace('.', '/') + path[cut..];
+            }
+
+            return path;
+        }
+
+        var lookupPath = ArchiveLookupPath(entry.RelativePath);
+
+        // Preserve the original four-level lookup order and fallback behavior.
+        var item = zip.Entries.FirstOrDefault(e => string.Equals(Slashed(e.FullName), lookupPath, StringComparison.OrdinalIgnoreCase))
                    ?? zip.Entries.FirstOrDefault(e => string.Equals(Slashed(e.FullName), entry.Name, StringComparison.OrdinalIgnoreCase))
                    ?? zip.Entries.FirstOrDefault(e => string.Equals(e.Name, entry.Name, StringComparison.OrdinalIgnoreCase) && (ulong)e.Length == entry.Size)
                    ?? zip.Entries.FirstOrDefault(e => string.Equals(e.Name, entry.Name, StringComparison.OrdinalIgnoreCase));

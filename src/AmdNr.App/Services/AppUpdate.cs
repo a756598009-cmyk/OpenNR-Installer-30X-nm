@@ -1,4 +1,4 @@
-// Whether a newer release of this app is out, and replacing this executable with it.
+// Checks the latest GitHub release metadata through four sources. The user downloads the installer from the fixed Quark link.
 
 using System.Diagnostics;
 using System.Text.Json;
@@ -6,19 +6,9 @@ using AmdNr.Core;
 
 namespace AmdNr.App;
 
-public sealed record AppRelease(string Version, string Notes, string Url,
-    IReadOnlyDictionary<string, string> Assets)
+public sealed record AppRelease(string Version, string Notes, string Url)
 {
-    /// <summary>Whether this release publishes both the executable and the sums that pin it.
-    /// Without the pin there is nothing to check the download against, and an update that runs
-    /// unverified bytes is worse than one the person fetches by hand.</summary>
-    public bool CanSelfUpdate => Assets.ContainsKey(AppUpdate.ExeAsset) && Assets.ContainsKey(AppUpdate.SumsAsset) &&
-        Assets.ContainsKey(AppUpdate.SigAsset);
-
-    /// <summary>The button says what pressing it does: download and install here, or send the
-    /// person to GitHub for a release this cannot verify. v0.5.0 said "Open the releases page" on
-    /// a button that actually downloaded and restarted.</summary>
-    public string ActionKey => CanSelfUpdate ? "Str.UpdateNow" : "Str.UpdateOnGitHub";
+    public string ActionKey => "Str.UpdateNow";
 }
 
 public enum UpdateState
@@ -29,12 +19,26 @@ public enum UpdateState
     Failed,
 }
 
-/// <summary>What one check found. "No newer release" and "could not ask" used to be the same null,
-/// which is why the app could never say "you are on the latest": it did not know.</summary>
 public sealed record UpdateCheck(UpdateState State, AppRelease? Release = null, DateTimeOffset? When = null);
 
 public static class AppUpdate
 {
+    public const string DownloadUrl = "https://pan.quark.cn/s/96256170ed6d?pwd=PTcf";
+
+    // Mainland-China access: three public GitHub API proxies, then the official GitHub API.
+    // A source is accepted only when it returns valid release JSON for this exact repository.
+    private static readonly string[] ReleaseSourceNames =
+    [
+        "GH-Proxy",
+        "GHFast",
+        "GHProxy.net",
+        "GitHub API",
+    ];
+
+    public static IReadOnlyList<string> GetReleaseSourceNames() => ReleaseSourceNames;
+
+    /// <summary>Reads the latest non-draft, non-prerelease GitHub release. A matching version returns
+    /// UpToDate without displaying release notes; a newer version carries its release body.</summary>
     public static async Task<UpdateCheck> CheckAsync(HttpClient http, RepoRef repo, string currentVersion,
         CancellationToken cancel = default)
     {
@@ -43,143 +47,115 @@ public static class AppUpdate
 
         try
         {
-            var url = $"https://api.github.com/repos/{repo.Owner}/{repo.Repo}/releases/latest";
-            using var response = await http.GetAsync(url, cancel);
-            if (!response.IsSuccessStatusCode) return new UpdateCheck(UpdateState.Failed);
+            var release = await FetchLatestReleaseAsync(http, repo, currentVersion, cancel);
+            if (release is null) return new UpdateCheck(UpdateState.Failed);
 
-            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancel));
-            if (!doc.RootElement.TryGetProperty("tag_name", out var tag)) return new UpdateCheck(UpdateState.Failed);
-
-            var latest = Normalise(tag.GetString() ?? "");
+            var latest = Normalise(release.Value.GetProperty("tag_name").GetString() ?? "");
             if (latest.Length == 0) return new UpdateCheck(UpdateState.Failed);
-            // A tag that does not read as a version is not offered: "different" could be older.
-            var newer = Version.TryParse(latest, out var theirs) && Version.TryParse(Normalise(currentVersion), out var mine)
-                && theirs > mine;
-            return newer
-                ? new UpdateCheck(UpdateState.Available, Build(doc, latest), DateTimeOffset.Now)
+
+            if (!Version.TryParse(latest, out var theirs) ||
+                !Version.TryParse(Normalise(currentVersion), out var mine))
+                return new UpdateCheck(UpdateState.Failed);
+
+            var different = theirs != mine;
+            return different
+                ? new UpdateCheck(UpdateState.Available, Build(release.Value, latest, repo), DateTimeOffset.Now)
                 : new UpdateCheck(UpdateState.UpToDate, When: DateTimeOffset.Now);
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException
-                                      or InvalidOperationException)
+                                      or InvalidOperationException or IOException)
         {
-            return new UpdateCheck(UpdateState.Failed); // Offline is not an error worth a dialog.
-        }
-
-        static string Normalise(string tag)
-        {
-            var t = tag.Trim();
-            if (t.StartsWith('v') || t.StartsWith('V')) t = t[1..];
-            var plus = t.IndexOf('+');
-            return plus >= 0 ? t[..plus] : t;
-        }
-
-        AppRelease Build(JsonDocument doc, string version)
-        {
-            var assets = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            if (doc.RootElement.TryGetProperty("assets", out var list) &&
-                list.ValueKind == JsonValueKind.Array)
-            {
-                foreach (var item in list.EnumerateArray())
-                    if (item.TryGetProperty("name", out var n) &&
-                        item.TryGetProperty("browser_download_url", out var u) &&
-                        n.GetString() is { Length: > 0 } name && u.GetString() is { Length: > 0 } address)
-                        assets[name] = address;
-            }
-            return new AppRelease(
-                version,
-                doc.RootElement.TryGetProperty("body", out var body) ? body.GetString() ?? "" : "",
-                doc.RootElement.TryGetProperty("html_url", out var link)
-                    ? link.GetString() ?? $"https://github.com/{repo.Owner}/{repo.Repo}/releases"
-                    : $"https://github.com/{repo.Owner}/{repo.Repo}/releases",
-                assets);
+            return new UpdateCheck(UpdateState.Failed);
         }
     }
 
-    /// <summary>This system's executable in a release. The Linux one is the bare file, not the archive people download.</summary>
-    public static readonly string ExeAsset = OperatingSystem.IsWindows() ? "OpenNR-Installer.exe" : "OpenNR-Installer-linux-x64";
-    public const string SumsAsset = "SHA256SUMS.txt";
-    public const string SigAsset = "SHA256SUMS.txt.sig";
-
-    /// <summary>Fetches the new executable and checks it against the sums the same release
-    /// publishes, then puts it beside the running one. Returns where it landed.
-    ///
-    /// The verification is not optional: this writes a file the app is about to run as itself, so
-    /// an unverified update is a remote code execution with extra steps. A release that does not
-    /// publish its sums is refused rather than trusted -- that is what CanSelfUpdate is for.</summary>
-    public static async Task<string> FetchAsync(HttpClient http, AppRelease release,
-        IProgress<double>? progress = null, CancellationToken cancel = default)
+    private static async Task<JsonElement?> FetchLatestReleaseAsync(HttpClient http, RepoRef repo,
+        string currentVersion, CancellationToken cancel)
     {
-        Engine.Require(release.CanSelfUpdate,
-            "That release does not publish the file and the hashes this would need. Use the link instead.");
-
-        var sumsBytes = await http.GetByteArrayAsync(release.Assets[SumsAsset], cancel);
-        var signature = await http.GetStringAsync(release.Assets[SigAsset], cancel);
-        Engine.Require(AppUpdater.VerifySums(sumsBytes, signature),
-            "The update's SHA256SUMS.txt is not signed by the key this app trusts. Nothing was downloaded.");
-        var sums = System.Text.Encoding.UTF8.GetString(sumsBytes);
-        var staged = AppUpdater.Staged(Environment.ProcessPath ?? throw new InstallException("Cannot tell which file this app is running from."));
-
-        // The client's timeout ends at the headers, so a body that goes quiet is ended by this, re-armed
-        // by every read -- the same minute the payload downloads get. Without it the button sat at
-        // "Updating… 40%" for good.
-        using var stall = CancellationTokenSource.CreateLinkedTokenSource(cancel);
-        stall.CancelAfter(TimeSpan.FromMinutes(1));
-        byte[] bytes;
-        try
+        var path = $"/repos/{Uri.EscapeDataString(repo.Owner)}/{Uri.EscapeDataString(repo.Repo)}/releases/latest";
+        var urls = new[]
         {
-            using var response = await http.GetAsync(release.Assets[ExeAsset],
-                HttpCompletionOption.ResponseHeadersRead, stall.Token);
-            response.EnsureSuccessStatusCode();
-            var total = response.Content.Headers.ContentLength;
-            await using var body = await response.Content.ReadAsStreamAsync(stall.Token);
-            using var buffer = new MemoryStream();
-            var chunk = new byte[81920];
-            int read;
-            while ((read = await body.ReadAsync(chunk, stall.Token)) > 0)
+            $"https://gh-proxy.com/https://api.github.com{path}",
+            $"https://ghfast.top/https://api.github.com{path}",
+            $"https://ghproxy.net/https://api.github.com{path}",
+            $"https://api.github.com{path}",
+        };
+
+        for (var i = 0; i < urls.Length; i++)
+        {
+            cancel.ThrowIfCancellationRequested();
+            try
             {
-                stall.CancelAfter(TimeSpan.FromMinutes(1));
-                buffer.Write(chunk, 0, read);
-                if (total is > 0) progress?.Report((double)buffer.Length / total.Value);
+                // Bound each source independently so a dead mirror cannot hold up the remaining ones.
+                using var attempt = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+                attempt.CancelAfter(TimeSpan.FromSeconds(8));
+                using var request = new HttpRequestMessage(HttpMethod.Get, urls[i]);
+                request.Headers.Accept.ParseAdd("application/vnd.github+json");
+                request.Headers.UserAgent.ParseAdd($"OpenNR-Installer/{currentVersion}");
+                request.Headers.CacheControl = new System.Net.Http.Headers.CacheControlHeaderValue { NoCache = true };
+
+                using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, attempt.Token);
+                if (!response.IsSuccessStatusCode) continue; // 404, 403, 429, 5xx: try the next source.
+
+                var json = await response.Content.ReadAsStringAsync(attempt.Token);
+                using var document = JsonDocument.Parse(json);
+                var root = document.RootElement;
+                if (!IsExpectedRelease(root, repo)) continue; // HTML, stale error pages, or another repo are rejected.
+                return root.Clone();
             }
-            bytes = buffer.ToArray();
+            catch (OperationCanceledException) when (!cancel.IsCancellationRequested)
+            {
+                // This source timed out. Try the next one.
+            }
+            catch (Exception e) when (e is HttpRequestException or JsonException or IOException
+                                          or InvalidOperationException or UriFormatException)
+            {
+                // This source is unavailable or did not return valid GitHub release metadata.
+            }
         }
-        catch (OperationCanceledException) when (!cancel.IsCancellationRequested)
-        {
-            throw new InstallException("The update download stopped answering. Nothing was replaced; try again.");
-        }
-
-        Engine.Require(AppUpdater.Verify(bytes, sums, ExeAsset),
-            "The update downloaded, but it does not match the SHA-256 the release publishes. "
-            + "Nothing was replaced.");
-
-        await File.WriteAllBytesAsync(staged, bytes, cancel);
-        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(staged, (UnixFileMode)0b111_101_101); // 0755
-        return staged;
+        return null;
     }
 
-    /// <summary>Swaps the staged executable in and starts it. The caller closes the window straight
-    /// after: two copies of this app in one folder is the state the swap exists to pass through
-    /// quickly, and the outgoing one is swept on the next start.</summary>
-    public static void ApplyAndRestart(string staged)
+    private static bool IsExpectedRelease(JsonElement root, RepoRef repo)
     {
-        var current = Environment.ProcessPath
-                      ?? throw new InstallException("Cannot tell which file this app is running from.");
-        if (!OperatingSystem.IsWindows()) AppUpdater.CheckRuns(staged);
-        var parked = AppUpdater.Swap(current, staged);
-        try { Process.Start(new ProcessStartInfo(current, Program.AfterUpdate) { UseShellExecute = OperatingSystem.IsWindows() }); }
-        catch (Exception e) when (e is System.ComponentModel.Win32Exception or FileNotFoundException
-                                      or InvalidOperationException)
-        {
-            // In place and would not start: an antivirus that took the new, unsigned file, or blocked
-            // it. The one that runs goes back, or closing this window would leave no app at all --
-            // only the parked copy, which the next start would have swept.
-            try { File.Move(parked, current, overwrite: true); }
-            catch (Exception e2) when (e2 is IOException or UnauthorizedAccessException) { }
-            throw new InstallException(
-                $"The update was put in place but would not start ({e.Message}). That is almost always an "
-                + "antivirus; the version you had is back where it was.");
-        }
+        if (root.ValueKind != JsonValueKind.Object ||
+            !root.TryGetProperty("tag_name", out var tag) || tag.ValueKind != JsonValueKind.String ||
+            !root.TryGetProperty("html_url", out var link) || link.ValueKind != JsonValueKind.String)
+            return false;
+
+        if (root.TryGetProperty("draft", out var draft) && draft.ValueKind == JsonValueKind.True) return false;
+        if (root.TryGetProperty("prerelease", out var pre) && pre.ValueKind == JsonValueKind.True) return false;
+
+        var version = Normalise(tag.GetString() ?? "");
+        if (!Version.TryParse(version, out _)) return false;
+
+        if (!Uri.TryCreate(link.GetString(), UriKind.Absolute, out var releaseUri) ||
+            releaseUri.Scheme != Uri.UriSchemeHttps ||
+            !string.Equals(releaseUri.Host, "github.com", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        var expectedPrefix = $"/{repo.Owner}/{repo.Repo}/releases/tag/";
+        return releaseUri.AbsolutePath.StartsWith(expectedPrefix, StringComparison.OrdinalIgnoreCase);
     }
+
+    private static string Normalise(string tag)
+    {
+        var t = tag.Trim();
+        if (t.StartsWith('v') || t.StartsWith('V')) t = t[1..];
+        var plus = t.IndexOf('+');
+        return plus >= 0 ? t[..plus] : t;
+    }
+
+    private static AppRelease Build(JsonElement root, string version, RepoRef repo)
+    {
+        var notes = root.TryGetProperty("body", out var body) ? body.GetString() ?? "" : "";
+        var releaseUrl = root.TryGetProperty("html_url", out var link)
+            ? link.GetString() ?? $"https://github.com/{repo.Owner}/{repo.Repo}/releases"
+            : $"https://github.com/{repo.Owner}/{repo.Repo}/releases";
+        return new AppRelease(version, notes, releaseUrl);
+    }
+
+    public static void OpenDownload() => OpenInBrowser(DownloadUrl);
 
     public static void OpenInBrowser(string url)
     {
@@ -187,13 +163,10 @@ public static class AppUpdate
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or FileNotFoundException
                                       or InvalidOperationException)
         {
-            // No browser association: the link is on screen either way.
+            // No browser association: do not interrupt the installer.
         }
     }
 
-    /// <summary>A folder in Explorer. Nobody is interrupted when there is no shell to do it. The app's
-    /// own folders are made if missing; a game's is not, or opening a game on a drive letter that
-    /// now belongs to another disk would plant an empty copy of its folder there.</summary>
     public static void OpenFolder(string path, bool create = true)
     {
         try
@@ -207,14 +180,9 @@ public static class AppUpdate
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException
                                       or UnauthorizedAccessException or InvalidOperationException)
         {
-            // No shell association for a folder is not something to interrupt anyone over.
         }
     }
 
-    /// <summary>A file shown selected in its folder. On Linux the file manager is asked over D-Bus
-    /// (FileManager1, which Dolphin, Nautilus and Nemo answer); without it, the folder opens. There a
-    /// path handed to the shell that is not a program goes to xdg-open as a URL, and "explorer.exe"
-    /// opened the browser.</summary>
     public static void RevealFile(string path)
     {
         if (OperatingSystem.IsWindows())

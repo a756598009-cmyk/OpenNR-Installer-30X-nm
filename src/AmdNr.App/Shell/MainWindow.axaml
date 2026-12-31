@@ -2,7 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:AmdNr.App"
         x:Class="AmdNr.App.MainWindow"
-        Title="OpenNR Installer"
+        Title="OpenNR Installer China"
         Icon="avares://OpenNR-Installer/Assets/app.ico"
         Width="1240" Height="800" MinWidth="980" MinHeight="620"
         WindowStartupLocation="CenterScreen"
@@ -69,15 +69,15 @@
         <!-- The Discord invite and support, one click from every page: grey icons above the version, quiet
              like the rest of the rail. The coffee opens a card that says why support matters and where it goes. -->
         <StackPanel Grid.Row="2" Spacing="6" Margin="0,0,0,14">
-          <Button x:Name="DiscordButton" Classes="ghost icon" Click="OnDiscord" HorizontalAlignment="Center"
-                  ToolTip.Tip="{DynamicResource Str.DiscordRail}" ToolTip.Placement="Right"
-                  AutomationProperties.Name="{DynamicResource Str.DiscordRail}">
-            <PathIcon Data="{StaticResource IconDiscord}" Width="18" Height="18" Foreground="{DynamicResource Faint}" />
+          <Button x:Name="CloudDriveButton" Classes="ghost icon" Click="OnCloudDrive" HorizontalAlignment="Center"
+                  ToolTip.Tip="下载" ToolTip.Placement="Right"
+                  AutomationProperties.Name="下载">
+            <TextBlock Text="下载" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Faint}" />
           </Button>
-          <Button x:Name="SupportButton" Classes="ghost icon" Click="OnSupport" HorizontalAlignment="Center"
-                  ToolTip.Tip="{DynamicResource Str.SupportRail}" ToolTip.Placement="Right"
-                  AutomationProperties.Name="{DynamicResource Str.SupportRail}">
-            <PathIcon Data="{StaticResource IconCoffee}" Foreground="{DynamicResource Faint}" />
+          <Button x:Name="QQGroupButton" Classes="ghost icon" Click="OnQQGroup" HorizontalAlignment="Center"
+                  ToolTip.Tip="加入 QQ群" ToolTip.Placement="Right"
+                  AutomationProperties.Name="加入 QQ群">
+            <TextBlock Text="QQ群" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Faint}" />
           </Button>
           <TextBlock x:Name="VersionText" Classes="caption" HorizontalAlignment="Center" TextAlignment="Center" />
         </StackPanel>
@@ -96,8 +96,14 @@
           <Border Grid.Column="0" Classes="iconTile warn" Width="32" Height="32" CornerRadius="8" VerticalAlignment="Center">
             <PathIcon Data="{StaticResource IconDownload}" Width="16" Height="16" />
           </Border>
-          <TextBlock Grid.Column="1" x:Name="UpdateText" Margin="12,0" FontWeight="SemiBold"
-                     VerticalAlignment="Center" TextWrapping="Wrap" />
+          <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center" Spacing="4">
+            <TextBlock x:Name="UpdateText" FontWeight="SemiBold"
+                       VerticalAlignment="Center" TextWrapping="Wrap" />
+            <ScrollViewer x:Name="UpdateNotesScroll" IsVisible="False" MaxHeight="76"
+                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+              <TextBlock x:Name="UpdateNotesText" TextWrapping="Wrap" />
+            </ScrollViewer>
+          </StackPanel>
           <Button Grid.Column="2" x:Name="UpdateButton" Classes="primary" Click="OnUpdate" />
           <Button Grid.Column="3" Classes="ghost" Margin="8,0,0,0" Content="{DynamicResource Str.Dismiss}" Click="OnDismissUpdate" />
         </Grid>
@@ -121,7 +127,6 @@
 
         <!-- "What's new": over everything on the page, the game's sheet included. -->
         <local:NotesSheet x:Name="Notes" />
-        <local:SupportSheet x:Name="Support" />
         <local:TourSheet x:Name="Tour" />
       </Panel>
     </Grid>

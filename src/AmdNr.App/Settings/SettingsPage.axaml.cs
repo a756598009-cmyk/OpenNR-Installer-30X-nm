@@ -114,11 +114,10 @@ public partial class SettingsPage : UserControl
     {
         if (_shell.Session.Update.State == UpdateState.Available)
         {
-            UpdateButton.IsEnabled = false;
-            await _shell.ApplyUpdateAsync(p => UpdateText.Text = $"{Ui.Text("Str.UpdateWorking")} {p * 100:0}%");
-            ShowUpdate();
+            AppUpdate.OpenDownload();
             return;
         }
+
         await _shell.Session.CheckForUpdateAsync();
     });
 

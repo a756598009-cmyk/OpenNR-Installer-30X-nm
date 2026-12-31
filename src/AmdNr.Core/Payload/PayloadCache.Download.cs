@@ -25,6 +25,13 @@ public sealed partial class PayloadCache
     private async Task FetchAnyAsync(IReadOnlyList<Uri> urls, string path, PayloadFile file,
         IProgress<DownloadProgress>? progress, CancellationToken cancel)
     {
+        // Probe the exact file URLs through the same HttpClient (and therefore the same proxy,
+        // redirect and connection policy) before choosing the first download source. The probe
+        // requests one byte only and never reads the response body. Failed probes remain in the
+        // list as last-resort fallbacks; only the real download and SHA-256 decide success.
+        if (ProbeDownloadSources && urls.Count > 1)
+            urls = await RankDownloadSourcesAsync(urls, file.Name, cancel);
+
         var failures = new List<string>();
         var network = false;
         for (var i = 0; i < urls.Count; i++)
@@ -94,6 +101,80 @@ public sealed partial class PayloadCache
     /// <summary>No answer at all, as opposed to a wrong one: an HTTP failure with no status code is
     /// a name, a connection or a timeout. Any address failing that way is enough, because the first
     /// one is where nearly everything comes from.</summary>
+    private async Task<IReadOnlyList<Uri>> RankDownloadSourcesAsync(
+        IReadOnlyList<Uri> urls, string fileName, CancellationToken cancel)
+    {
+        using var slots = new SemaphoreSlim(3, 3);
+
+        async Task<DownloadSourceProbe> Probe(Uri url, int index)
+        {
+            var acquired = false;
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            try
+            {
+                await slots.WaitAsync(cancel);
+                acquired = true;
+
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancel, timeout.Token);
+                using var request = new HttpRequestMessage(HttpMethod.Get, url);
+                request.Headers.Range = new RangeHeaderValue(0, 0);
+                using var response = await Http.SendAsync(
+                    request, HttpCompletionOption.ResponseHeadersRead, linked.Token);
+
+                // 206 proves Range support; 200 is usable because the real downloader handles
+                // servers that ignore Range. Throttled/server-error and hard client errors follow.
+                var tier = response.StatusCode == HttpStatusCode.PartialContent ? 0
+                    : response.StatusCode == HttpStatusCode.OK ? 1
+                    : (int)response.StatusCode == 429 || (int)response.StatusCode >= 500 ? 3
+                    : response.StatusCode is HttpStatusCode.Forbidden
+                        or HttpStatusCode.NotFound or HttpStatusCode.Gone ? 4 : 2;
+
+                return new DownloadSourceProbe
+                {
+                    File = fileName, Url = url, Status = (int)response.StatusCode,
+                    Tier = tier, Took = clock.Elapsed,
+                    Kind = tier == 0 ? "range-206" : tier == 1 ? "ok-200" : $"http {(int)response.StatusCode}",
+                    Index = index,
+                };
+            }
+            catch (OperationCanceledException) when (cancel.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception e)
+            {
+                // A probe timeout/failure never removes a candidate; the real download remains
+                // authoritative and will perform its normal retries and SHA-256 verification.
+                return new DownloadSourceProbe
+                {
+                    File = fileName, Url = url, Tier = 5, Took = clock.Elapsed,
+                    Kind = e is OperationCanceledException ? "probe timeout" : Classify(e),
+                    Error = e, Index = index,
+                };
+            }
+            finally
+            {
+                if (acquired)
+                    slots.Release();
+            }
+        }
+
+        var results = await Task.WhenAll(urls.Select((url, index) => Probe(url, index)));
+        cancel.ThrowIfCancellationRequested();
+
+        // Add only after all concurrent probes complete: List<T> is not safe for concurrent writes.
+        if (Trace is not null)
+            Trace.Probes.AddRange(results.OrderBy(result => result.Index));
+
+        return results
+            .OrderBy(result => result.Tier)
+            .ThenBy(result => result.Took)
+            .ThenBy(result => result.Index)
+            .Select(result => result.Url)
+            .ToArray();
+    }
+
     public static bool IsNetwork(Exception e) =>
         e is InstallException { Network: true } or HttpRequestException { StatusCode: null } or TaskCanceledException
             or HttpIOException or IOException { InnerException: SocketException };

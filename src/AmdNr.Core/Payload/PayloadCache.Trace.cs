@@ -33,12 +33,29 @@ public sealed class DownloadAttempt
     public bool FellThrough { get; set; }
 }
 
+/// <summary>One lightweight HTTP Range probe used to rank a candidate download source.
+/// This is diagnostic only; it is deliberately separate from real download attempts.</summary>
+public sealed class DownloadSourceProbe
+{
+    public required string File { get; init; }
+    public required Uri Url { get; init; }
+    public int? Status { get; init; }
+    public int Tier { get; init; }
+    public TimeSpan Took { get; init; }
+    public string? Kind { get; init; }
+    public Exception? Error { get; init; }
+    internal int Index { get; init; }
+}
+
 /// <summary>Everything one <see cref="PayloadCache.EnsureAsync"/> did: what each file came from,
 /// and every address it asked.</summary>
 public sealed class DownloadTrace
 {
     public List<(string File, string What)> Files { get; } = [];
     public List<DownloadAttempt> Attempts { get; } = [];
+
+    /// <summary>Lightweight source probes, kept separate from real download attempts.</summary>
+    public List<DownloadSourceProbe> Probes { get; } = [];
 
     /// <summary>Each host looked up once: every file on it gets the same answer.</summary>
     internal Dictionary<string, string> Lookups { get; } = new(StringComparer.OrdinalIgnoreCase);

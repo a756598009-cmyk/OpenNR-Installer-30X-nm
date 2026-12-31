@@ -52,28 +52,29 @@ public sealed class Session
     public bool Writing { get; set; }
 
     /// <summary>A cache that looks beside the app and in Downloads before it downloads anything.</summary>
-    public PayloadCache Cache() => new(Http, PayloadCache.NearbyFolders());
+    public PayloadCache Cache() => new(Http, PayloadCache.NearbyFolders(), probeDownloadSources: true);
 
     public async Task LoadManifestAsync()
+{
+    try
     {
-        try
-        {
-            // The list is some 6 MB, and reading it took half a second of the window's thread.
-            Manifest = await Task.Run(() => Cache().FetchManifestAsync(Config.ManifestAddresses()));
-            ManifestProblem = null;
-            ManifestSource = "the network, the first to answer of " + string.Join(", ", Config.ManifestAddresses());
-        }
-        catch (Exception e)
-        {
-            // Offline, or every address filtered: the copy beside the executable, or the one inside
-            // it, pins the same hashes, so everything already cached still installs.
-            ManifestProblem = e.Message;
-            (Manifest, ManifestSource) = await Task.Run(() => (PayloadCache.LoadLocalManifest(out var from), from));
-        }
-        ManifestChanged?.Invoke();
+        Manifest = await Task.Run(() =>
+            PayloadCache.LoadEmbeddedManifest(out var from));
+
+        ManifestSource = "embedded: payload.json";
+        ManifestProblem = null;
+    }
+    catch (Exception e)
+    {
+        Manifest = null;
+        ManifestSource = "embedded payload.json failed";
+        ManifestProblem = e.Message;
     }
 
-    public async Task LoadReleasesAsync()
+    ManifestChanged?.Invoke();
+}
+
+public async Task LoadReleasesAsync()
     {
         try { Releases = await AddonReleases.ListAsync(Http, Config.Addon.Owner, Config.Addon.Repo); }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException)
@@ -106,30 +107,6 @@ public sealed class Session
         UpdateChanged?.Invoke();
     }
 
-    /// <summary>Installs the release the last check found, in place when it publishes what that
-    /// needs and through the browser when it does not. A release without its sums cannot be
-    /// verified, and this would rather hand the person a link than run unchecked bytes. Returns true
-    /// when the new executable is starting and this one should close.</summary>
-    public async Task<bool> ApplyUpdateAsync(IProgress<double> progress)
-    {
-        if (Update.Release is not { } release || Busy) return false;
-        if (!release.CanSelfUpdate)
-        {
-            AppUpdate.OpenInBrowser(release.Url);
-            return false;
-        }
-        // Busy for all of it: the window closes the moment the new executable starts, and an install
-        // begun during the download would be cut off inside its transaction.
-        Busy = true;
-        try
-        {
-            var staged = await AppUpdate.FetchAsync(Http, release, progress);
-            AppUpdate.ApplyAndRestart(staged);
-            return true;
-        }
-        finally
-        {
-            Busy = false;
-        }
-    }
+
 }
+

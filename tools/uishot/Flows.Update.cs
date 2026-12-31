@@ -1,6 +1,5 @@
-// The update card on the Settings page in each of its states: checking, up to date, a release with no sums
-// (Download from GitHub), one that can update in place, a failed check, and a hotfix of the release running,
-// said as one. The gear's dot shows only while there is an update. Leaves the check failed.
+// The update card in each state: checking, up to date, a newer release, and a failed check.
+// Download always opens the fixed Quark share; the GitHub Release supplies only the version and notes.
 
 using Avalonia.Controls;
 using AmdNr.App;
@@ -19,16 +18,14 @@ internal static class UpdateFlow
         foreach (var state in new UpdateCheck[]
                  {
                      new(UpdateState.Checking), new(UpdateState.UpToDate, When: DateTimeOffset.Now),
-                     new(UpdateState.Available, new AppRelease("9.9.9", "", "https://example.invalid", new Dictionary<string, string>())),
-                     new(UpdateState.Available, new AppRelease("9.9.9", "", "https://example.invalid",
-                         new Dictionary<string, string> { [AppUpdate.ExeAsset] = "", [AppUpdate.SumsAsset] = "" })),
+                     new(UpdateState.Available, new AppRelease("9.9.9", "release notes", "https://example.invalid")),
                      new(UpdateState.Failed),
                  })
         {
             update.SetValue(session, state);
             main.Relabel();
             settle(6);
-            save(main, $"flow-4-update-{state.State.ToString().ToLowerInvariant()}{(state.Release?.CanSelfUpdate == true ? "-self" : "")}");
+            save(main, $"flow-4-update-{state.State.ToString().ToLowerInvariant()}");
             if (state.Release is { } r)
                 check(main.FindControl<Button>("UpdateButton")!.Content as string == S(r.ActionKey) && S(r.ActionKey) != r.ActionKey,
                     $"the update button says what it does: \"{S(r.ActionKey)}\"");
@@ -37,8 +34,7 @@ internal static class UpdateFlow
         }
         // A hotfix of the release running is said as one, not as a version of its own.
         var hotfix = $"{AppVersion.Release(App.Version)}.{AppVersion.Hotfix(App.Version) + 1}";
-        update.SetValue(session, new UpdateCheck(UpdateState.Available, new AppRelease(hotfix, "", "https://example.invalid",
-            new Dictionary<string, string> { [AppUpdate.ExeAsset] = "", [AppUpdate.SumsAsset] = "" })));
+        update.SetValue(session, new UpdateCheck(UpdateState.Available, new AppRelease(hotfix, "", "https://example.invalid")));
         main.Relabel();
         settle(6);
         save(main, "flow-4-update-hotfix");

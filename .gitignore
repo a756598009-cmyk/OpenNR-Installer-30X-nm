@@ -13,3 +13,11 @@ TestResults/
 dlssnr_amd_pass1.dll
 dlssnr_on_amd_weights.bin
 dist/
+
+# Local backup and temporary recovery files
+*.bak
+*.bak-*
+*.backup-*
+*.before-*
+*.proxy-fix-backup
+*.stage*-before-*

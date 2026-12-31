@@ -1,20 +1,20 @@
 {
   "App": {
-    "Owner": "zmodelerlover",
-    "Repo": "OpenNR-Installer"
+    "Owner": "a756598009-cmyk",
+    "Repo": "OpenNR-Installer-30X-nm"
   },
   "Addon": {
     "Owner": "zmodelerlover",
     "Repo": "OpenNR-ReShade"
   },
-  "DiscordUrl": "https://discord.gg/2Tvt9KNWTt",
+  "DiscordUrl": "https://qm.qq.com/q/6SGCQgAIwg",
   "RuntimeUrl": "https://github.com/danielblnc/DLSS-NR-on-AMD",
   "KofiUrl": "https://ko-fi.com/proceduralnilo",
   "VakinhaUrl": "https://www.vakinha.com.br/vaquinha/open-source-dlss-amd-nr",
   "Payload": {
     "Owner": "zmodelerlover",
     "Repo": "OpenNR-Extras",
-    "ManifestUrl": "https://huggingface.co/datasets/zmodelerlover/amd-nr/resolve/main/payload.json",
-    "ApiDbUrl": "https://huggingface.co/datasets/zmodelerlover/amd-nr/resolve/main/api-db.json"
+    "ManifestUrl": "https://huggingface.co/datasets/a756598009/OpenNR-China-Resources/resolve/main/payload.json",
+    "ApiDbUrl": "https://hf-mirror.com/datasets/zmodelerlover/amd-nr/resolve/main/api-db.json"
   }
 }
